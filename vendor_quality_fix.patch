@@ -1,0 +1,491 @@
+diff --git a/client/src/components/Admin/AdminProducts.jsx b/client/src/components/Admin/AdminProducts.jsx
+index 102e1d5..eadfd85 100644
+--- a/client/src/components/Admin/AdminProducts.jsx
++++ b/client/src/components/Admin/AdminProducts.jsx
+@@ -11,7 +11,6 @@ const AdminProducts = () => {
+   const [quantity, setQuantity] = useState('');
+   const [purchasePrice, setPurchasePrice] = useState('');
+   const [sellingPrice, setSellingPrice] = useState('');
+-  const [productQuality, setProductQuality] = useState('');
+   const [unit, setUnit] = useState('');
+   const [dateAdded, setDateAdded] = useState('');
+   const [branchId, setBranchId] = useState('');
+@@ -112,6 +111,11 @@ const AdminProducts = () => {
+   }, [filterBranchId, products]);
+ 
+   const handleAdd = async () => {
++    // Client-side validation for ALL required backend fields
++    if (!productName || !productName.trim()) {
++      toast.error('Please enter a product name');
++      return;
++    }
+     if (!branchId) {
+       toast.error('Please select a branch');
+       return;
+@@ -120,21 +124,32 @@ const AdminProducts = () => {
+       toast.error('Please select a vendor');
+       return;
+     }
+-    if (!unit) {
++    if (quantity === '' || quantity === null || Number(quantity) < 0 || Number.isNaN(Number(quantity))) {
++      toast.error('Please enter a valid quantity');
++      return;
++    }
++    if (purchasePrice === '' || purchasePrice === null || Number(purchasePrice) < 0 || Number.isNaN(Number(purchasePrice))) {
++      toast.error('Please enter a valid purchase price');
++      return;
++    }
++    if (sellingPrice === '' || sellingPrice === null || Number(sellingPrice) < 0 || Number.isNaN(Number(sellingPrice))) {
++      toast.error('Please enter a valid selling price');
++      return;
++    }
++    if (!unit || !unit.trim()) {
+       toast.error('Please enter a unit');
+       return;
+     }
+     try {
+       setActionLoading((prev) => ({ ...prev, adding: true }));
+       const newProduct = await addProduct({
+-        productName,
++        productName: productName.trim(),
+         vendor: vendorId,
+         quantity: Number(quantity),
+         purchasePrice: Number(purchasePrice),
+         sellingPrice: Number(sellingPrice),
+         branchId,
+-        productQuality,
+-        unit,
++        unit: unit.trim(),
+         dateAdded: dateAdded || new Date().toISOString()
+       });
+       setProducts([...products, newProduct]);
+@@ -144,14 +159,19 @@ const AdminProducts = () => {
+       setPurchasePrice('');
+       setSellingPrice('');
+       setBranchId('');
+-      setProductQuality('');
+       setUnit('');
+       setDateAdded('');
+       fetchProducts();
+       toast.success('Product added successfully!');
+     } catch (error) {
+       console.error('Error adding product:', error);
+-      toast.error('Failed to add product. Please try again.');
++      // Surface the actual backend error so users know what went wrong
++      const backendMsg =
++        error?.response?.data?.error ||
++        error?.response?.data?.message ||
++        error?.message ||
++        'Failed to add product. Please try again.';
++      toast.error(backendMsg);
+     } finally {
+       setActionLoading((prev) => ({ ...prev, adding: false }));
+     }
+@@ -229,14 +249,6 @@ const AdminProducts = () => {
+           min="0"
+           disabled={actionLoading.adding}
+         />
+-        <input
+-          type="text"
+-          placeholder="Product Quality"
+-          value={productQuality}
+-          onChange={(e) => setProductQuality(e.target.value)}
+-          className="flex-1 min-w-[200px] p-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+-          disabled={actionLoading.adding}
+-        />
+ 
+         <select
+           value={branchId}
+@@ -316,7 +328,6 @@ const AdminProducts = () => {
+               <th className="p-3 text-left text-sm font-semibold text-gray-600">Unit</th>
+               <th className="p-3 text-left text-sm font-semibold text-gray-600">Purchase Price</th>
+               <th className="p-3 text-left text-sm font-semibold text-gray-600">Selling Price</th>
+-              <th className="p-3 text-left text-sm font-semibold text-gray-600">Quality</th>
+               <th className="p-3 text-left text-sm font-semibold text-gray-600">Date Added</th>
+               <th className="p-3 text-left text-sm font-semibold text-gray-600">Branch</th>
+               <th className="p-3 text-left text-sm font-semibold text-gray-600">Actions</th>
+@@ -334,7 +345,7 @@ const AdminProducts = () => {
+               </tr>
+             ) : filteredProducts.length === 0 ? (
+               <tr>
+-                <td colSpan="10" className="p-4 text-center text-gray-500">No products available</td>
++                <td colSpan="9" className="p-4 text-center text-gray-500">No products available</td>
+               </tr>
+             ) : (
+               filteredProducts.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((product) => (
+@@ -357,9 +368,6 @@ const AdminProducts = () => {
+                   <td className="p-3">
+                     {`₹${product.sellingPrice}`}
+                   </td>
+-                  <td className="p-3">
+-                    {product.productQuality}
+-                  </td>
+                   <td className="p-3">
+                     {product.dateAdded ? new Date(product.dateAdded).toLocaleDateString() : 'N/A'}
+                   </td>
+diff --git a/client/src/components/Auth/login.jsx b/client/src/components/Auth/login.jsx
+index 44ed8b6..e62aec4 100644
+--- a/client/src/components/Auth/login.jsx
++++ b/client/src/components/Auth/login.jsx
+@@ -27,11 +27,9 @@ const Login = () => {
+ 
+   const fetchCompanyData = async () => {
+           try {
+-            const response = await getCompanyDetails();
+-            if (!response.ok) {
+-              throw new Error('Network response was not ok');
+-            }
+-            const data = await response.json();
++            // getCompanyDetails() already returns the parsed JSON data
++            // (it does not return a fetch Response object).
++            const data = await getCompanyDetails();
+             return data;
+           } catch (error) {
+             console.error('Error fetching company data:', error);
+diff --git a/client/src/components/Invoice.jsx b/client/src/components/Invoice.jsx
+index 5617a1e..5407266 100644
+--- a/client/src/components/Invoice.jsx
++++ b/client/src/components/Invoice.jsx
+@@ -36,7 +36,6 @@ export default function Invoice() {
+         itemName: '',
+         itemCount: 0,
+         itemPrice: 0,
+-        itemQuality: '',
+         itemUnit: ''
+       }
+     ],
+@@ -68,7 +67,6 @@ export default function Invoice() {
+             itemName: product.productId?.productName || 'Unknown Item',
+             itemCount: product?.quantity || 0,
+             itemPrice: product?.sellingPrice || 0,
+-            itemQuality: product?.productId?.productQuality || '',
+             itemUnit: product?.productId?.unit || ''
+           })),
+           notes: 'Thank you for your business!',
+@@ -123,11 +121,10 @@ const downloadPDF = () => {
+     // Items Table
+     doc.autoTable({
+       startY: 95,
+-      head: [['S.No', 'Description', 'Quality', 'Unit', 'Quantity', 'Rate', 'Subtotal']],
++      head: [['S.No', 'Description', 'Unit', 'Quantity', 'Rate', 'Subtotal']],
+       body: items.map((item, index) => [
+         index + 1,
+         item.itemName || 'Unknown Item',
+-        item.itemQuality || 'N/A',
+         item.itemUnit || 'N/A',
+         item.itemCount || 0,
+         formatAmount(item.itemPrice),
+@@ -147,17 +144,16 @@ const downloadPDF = () => {
+       },
+       columnStyles: {
+         0: { cellWidth: 15, halign: 'center' },
+-        1: { cellWidth: 50, halign: 'left' },
++        1: { cellWidth: 65, halign: 'left' },
+         2: { cellWidth: 25, halign: 'center' },
+-        3: { cellWidth: 20, halign: 'center' },
+-        4: { cellWidth: 20 },
+-        5: { cellWidth: 25 },
+-        6: { cellWidth: 25 }
++        3: { cellWidth: 25 },
++        4: { cellWidth: 25 },
++        5: { cellWidth: 25 }
+       },
+       margin: { left: 20 },
+       didParseCell: (data) => {
+         // Right align numeric columns (Quantity, Rate and Subtotal)
+-        if (data.column.index >= 4) {
++        if (data.column.index >= 3) {
+           data.cell.styles.halign = 'right';
+         }
+       }
+@@ -274,7 +270,6 @@ const downloadPDF = () => {
+               <tr>
+                 <th className="px-3 py-3 text-center w-16">S.No</th>
+                 <th className="px-4 py-3">Description</th>
+-                <th className="px-4 py-3 text-center">Quality</th>
+                 <th className="px-4 py-3 text-center">Unit</th>
+                 <th className="px-4 py-3 text-center">Quantity</th>
+                 <th className="px-4 py-3 text-right">Rate</th>
+@@ -286,7 +281,6 @@ const downloadPDF = () => {
+                 <tr key={index} className="border-b hover:bg-gray-50">
+                   <td className="px-3 py-3 text-center font-medium text-gray-700">{index + 1}</td>
+                   <td className="px-4 py-3">{item.itemName || 'Unknown Item'}</td>
+-                  <td className="px-4 py-3 text-center">{item.itemQuality || 'N/A'}</td>
+                   <td className="px-4 py-3 text-center">{item.itemUnit || 'N/A'}</td>
+                   <td className="px-4 py-3 text-center">{item.itemCount || 0}</td>
+                   <td className="px-4 py-3 text-right">₹{formatAmount(item.itemPrice)}</td>
+@@ -297,7 +291,6 @@ const downloadPDF = () => {
+                 <td className="px-3 py-3"></td>
+                 <td className="px-4 py-3">Total</td>
+                 <td className="px-4 py-3 text-center"> </td>
+-                <td className="px-4 py-3 text-center"> </td>
+                 <td className="px-4 py-3 text-center">{items.reduce((acc, item) => acc + (item.itemCount || 0), 0)}</td>
+                 <td className="px-4 py-3 text-right"> </td>
+                 <td className="px-4 py-3 text-right">₹{formatAmount(subtotal)}</td>
+diff --git a/client/src/pages/Products.jsx b/client/src/pages/Products.jsx
+index bc82b0a..9583830 100644
+--- a/client/src/pages/Products.jsx
++++ b/client/src/pages/Products.jsx
+@@ -14,7 +14,6 @@ const Products = () => {
+   const [quantity, setQuantity] = useState('');
+   const [purchasePrice, setPurchasePrice] = useState('');
+   const [sellingPrice, setSellingPrice] = useState('');
+-  const [productQuality, setProductQuality] = useState('');
+   const [unit, setUnit] = useState('');
+   const [dateAdded, setDateAdded] = useState('');
+   const [vendors, setVendors] = useState([]);
+@@ -141,7 +140,6 @@ const Products = () => {
+         purchasePrice: Number(purchasePrice),
+         sellingPrice: Number(sellingPrice),
+         branchId,
+-        productQuality,
+         unit,
+         dateAdded: dateAdded || new Date().toISOString()
+       });
+@@ -151,7 +149,6 @@ const Products = () => {
+       setQuantity('');
+       setPurchasePrice('');
+       setSellingPrice('');
+-      setProductQuality('');
+       setUnit('');
+       setDateAdded('');
+       fetchProducts();
+@@ -309,7 +306,6 @@ const Products = () => {
+               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Unit</th>
+               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Purchase Price</th>
+               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Selling Price</th>
+-              <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Quality</th>
+               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date Added</th>
+               <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+             </tr>
+@@ -326,7 +322,7 @@ const Products = () => {
+               </tr>
+             ) : products.length === 0 ? (
+               <tr>
+-                <td colSpan="9" className="px-6 py-4 text-center text-gray-500">No products available</td>
++                <td colSpan="8" className="px-6 py-4 text-center text-gray-500">No products available</td>
+               </tr>
+             ) : (
+               products.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((product) => (
+@@ -349,9 +345,6 @@ const Products = () => {
+                   <td className="px-6 py-4">
+                     {`$${product.sellingPrice}`}
+                   </td>
+-                  <td className="p-3">
+-                    {product.productQuality}
+-                  </td>
+                   <td className="px-6 py-4">
+                     {product.dateAdded ? new Date(product.dateAdded).toLocaleDateString() : 'N/A'}
+                   </td>
+diff --git a/server/Controllers/productController.js b/server/Controllers/productController.js
+index 8143e3b..6dd5a2b 100644
+--- a/server/Controllers/productController.js
++++ b/server/Controllers/productController.js
+@@ -35,7 +35,21 @@ export const getProductById = async (req, res) => {
+ // Add new product
+ export const addProduct = async (req, res) => {
+   try {
+-    const { productName, vendor, quantity, purchasePrice, sellingPrice, branchId, productQuality, dateAdded, unit } = req.body;
++    const { productName, vendor, quantity, purchasePrice, sellingPrice, branchId, dateAdded, unit } = req.body;
++
++    // Basic field validation (return clear messages instead of generic 400)
++    const missing = [];
++    if (!productName || !String(productName).trim()) missing.push('productName');
++    if (!vendor) missing.push('vendor');
++    if (quantity === undefined || quantity === null || quantity === '' || Number.isNaN(Number(quantity))) missing.push('quantity');
++    if (purchasePrice === undefined || purchasePrice === null || purchasePrice === '' || Number.isNaN(Number(purchasePrice))) missing.push('purchasePrice');
++    if (sellingPrice === undefined || sellingPrice === null || sellingPrice === '' || Number.isNaN(Number(sellingPrice))) missing.push('sellingPrice');
++    if (!branchId) missing.push('branchId');
++    if (missing.length) {
++      return res.status(400).json({
++        message: `Missing or invalid required field(s): ${missing.join(', ')}`
++      });
++    }
+ 
+     // Verify branch exists
+     const branch = await Branch.findById(branchId);
+@@ -43,78 +57,86 @@ export const addProduct = async (req, res) => {
+       return res.status(404).json({ message: 'Branch not found' });
+     }
+ 
+-    const newProduct = new Product({
+-      productName,
+-      vendor,
+-      quantity,
+-      purchasePrice,
+-      sellingPrice,
+-      branchId,
+-      productQuality,
+-      unit,
+-      dateAdded: dateAdded || new Date()
+-    });
+-
+-    const savedProduct = await newProduct.save();
+-
+-    // Add product to branch's products array
+-    branch.products.push(savedProduct._id);
+-    await branch.save();
++    const qty = Number(quantity);
++    const pPrice = Number(purchasePrice);
++    const sPrice = Number(sellingPrice);
++    const resolvedUnit = unit && String(unit).trim() ? String(unit).trim() : 'pcs';
++    const resolvedDate = dateAdded || new Date();
+ 
+-    // Handle stock management
+-    // First, find all products with the same name in the same branch
++    // If a product with the same name already exists in the same branch,
++    // update that existing product instead of creating an orphan duplicate.
+     const existingProductWithSameName = await Product.findOne({
+-      productName: productName,
+-      branchId: branchId,
+-      _id: { $ne: savedProduct._id } // Exclude the current product
++      productName: String(productName).trim(),
++      branchId: branchId
+     });
+ 
++    let savedProduct;
+     let stockRecord;
++
+     if (existingProductWithSameName) {
+-      // Check if stock exists for this existing product
++      // Update existing product: accumulate quantity, refresh other fields
++      existingProductWithSameName.quantity += qty;
++      existingProductWithSameName.purchasePrice = pPrice;
++      existingProductWithSameName.sellingPrice = sPrice;
++      existingProductWithSameName.unit = resolvedUnit;
++      existingProductWithSameName.vendor = vendor;
++      existingProductWithSameName.dateAdded = resolvedDate;
++      savedProduct = await existingProductWithSameName.save();
++
++      // Update or create matching stock record
+       const existingStock = await Stock.findOne({
+         productId: existingProductWithSameName._id,
+         branchId: branchId
+       });
+ 
+       if (existingStock) {
+-        // Update existing stock - increase quantity and update other fields
+-        existingStock.quantity += quantity;
+-        existingStock.productQuality = productQuality;
+-        existingStock.purchasePrice = purchasePrice;
+-        existingStock.sellingPrice = sellingPrice;
+-        existingStock.unit = unit || 'pcs';
+-        existingStock.dateAdded = dateAdded || new Date();
+-        
++        existingStock.quantity += qty;
++        existingStock.purchasePrice = pPrice;
++        existingStock.sellingPrice = sPrice;
++        existingStock.unit = resolvedUnit;
++        existingStock.dateAdded = resolvedDate;
+         stockRecord = await existingStock.save();
+       } else {
+-        // Create new stock record for existing product
+         const newStock = new Stock({
+           productId: existingProductWithSameName._id,
+-          quantity,
+-          productQuality,
+-          purchasePrice,
+-          sellingPrice,
++          quantity: qty,
++          purchasePrice: pPrice,
++          sellingPrice: sPrice,
+           branchId,
+-          unit: unit || 'pcs',
+-          dateAdded: dateAdded || new Date()
++          unit: resolvedUnit,
++          dateAdded: resolvedDate
+         });
+-        
+         stockRecord = await newStock.save();
+       }
+     } else {
+-      // Create new stock record for new product
++      // Create a brand-new product
++      const newProduct = new Product({
++        productName: String(productName).trim(),
++        vendor,
++        quantity: qty,
++        purchasePrice: pPrice,
++        sellingPrice: sPrice,
++        branchId,
++        unit: resolvedUnit,
++        dateAdded: resolvedDate
++      });
++
++      savedProduct = await newProduct.save();
++
++      // Link product to branch
++      branch.products.push(savedProduct._id);
++      await branch.save();
++
++      // Create initial stock record
+       const newStock = new Stock({
+         productId: savedProduct._id,
+-        quantity,
+-        productQuality,
+-        purchasePrice,
+-        sellingPrice,
++        quantity: qty,
++        purchasePrice: pPrice,
++        sellingPrice: sPrice,
+         branchId,
+-        unit: unit || 'pcs',
+-        dateAdded: dateAdded || new Date()
++        unit: resolvedUnit,
++        dateAdded: resolvedDate
+       });
+-      
+       stockRecord = await newStock.save();
+     }
+ 
+@@ -128,6 +150,7 @@ export const addProduct = async (req, res) => {
+       stock: stockRecord
+     });
+   } catch (error) {
++    console.error('Error creating product:', error);
+     res.status(400).json({ message: 'Error creating product', error: error.message });
+   }
+ };
+diff --git a/server/Controllers/salesController.js b/server/Controllers/salesController.js
+index c472344..358bf34 100644
+--- a/server/Controllers/salesController.js
++++ b/server/Controllers/salesController.js
+@@ -21,7 +21,7 @@ export const getSales = async (req, res) => {
+ export const getSaleById = async (req, res) => {
+   try {
+     const sale = await Sale.findById(req.params.id)
+-      .populate('products.productId', 'productName productQuality unit')
++      .populate('products.productId', 'productName unit')
+       .populate('branchId', 'name address phone email')
+       .populate('customerId', 'name address phone')
+     
+diff --git a/server/models/productModel.js b/server/models/productModel.js
+index 60fee6f..444a2b0 100644
+--- a/server/models/productModel.js
++++ b/server/models/productModel.js
+@@ -16,10 +16,6 @@ const productSchema = new mongoose.Schema({
+     required: true,
+     min: 0
+   },
+-  productQuality:{
+-    type: String,
+-    required: true,
+-  },
+   purchasePrice: {
+     type: Number,
+     required: true,
+diff --git a/server/models/stockModel.js b/server/models/stockModel.js
+index 8b0abcc..4096a0d 100644
+--- a/server/models/stockModel.js
++++ b/server/models/stockModel.js
+@@ -11,10 +11,6 @@ const stockSchema = new mongoose.Schema({
+     required: true,
+     min: 0
+   },
+-  productQuality: {
+-    type: String,
+-    required: true,
+-  },
+   purchasePrice: {
+     type: Number,
+     required: true,
